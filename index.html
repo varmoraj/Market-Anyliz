@@ -2,153 +2,119 @@
 <html>
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Option Chain Analyzer</title>
+<title>Smart Option Chain OCR</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
 
 <style>
-body{
-    margin:0;
-    font-family: Arial, sans-serif;
-    background:#f4f6f9;
-}
-
-.container{
-    max-width:500px;
-    margin:auto;
-    padding:15px;
-}
-
-.card{
-    background:#fff;
-    padding:15px;
-    margin-bottom:15px;
-    border-radius:10px;
-    box-shadow:0 2px 8px rgba(0,0,0,0.1);
-}
-
-h2{
-    text-align:center;
-}
-
-input[type="number"], input[type="file"]{
-    width:100%;
-    padding:10px;
-    margin-top:8px;
-    border-radius:6px;
-    border:1px solid #ccc;
-    font-size:16px;
-}
-
-button{
-    width:100%;
-    padding:12px;
-    background:#4b6cb7;
-    color:white;
-    border:none;
-    border-radius:8px;
-    font-size:16px;
-    margin-top:10px;
-}
-
-button:active{
-    background:#3b579d;
-}
-
-img{
-    width:100%;
-    margin-top:10px;
-    border-radius:8px;
-}
-
-.result{
-    text-align:center;
-    font-size:18px;
-    font-weight:bold;
-    padding:15px;
-    border-radius:8px;
-}
-
-.green{
-    background:#d4edda;
-    color:#155724;
-}
-
-.red{
-    background:#f8d7da;
-    color:#721c24;
-}
-
-.gray{
-    background:#e2e3e5;
-    color:#383d41;
-}
+body{font-family:Arial;background:#f4f6f9;padding:15px;margin:0;}
+.container{max-width:500px;margin:auto;}
+.card{background:white;padding:15px;margin-bottom:15px;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,0.1);}
+button{width:100%;padding:12px;background:#4b6cb7;color:white;border:none;border-radius:8px;font-size:16px;}
+img{width:100%;margin-top:10px;border-radius:8px;}
+.result{padding:15px;border-radius:8px;font-weight:bold;text-align:center;margin-top:10px;}
+.green{background:#d4edda;color:#155724;}
+.red{background:#f8d7da;color:#721c24;}
+.gray{background:#e2e3e5;color:#383d41;}
 </style>
 </head>
 
 <body>
-
 <div class="container">
 
-<h2>Option Chain Analyzer</h2>
-
 <div class="card">
-<label>Upload Screenshot</label>
-<input type="file" accept="image/*" onchange="previewImage(event)">
+<h3>Upload Screenshot</h3>
+<input type="file" accept="image/*" onchange="runOCR(event)">
 <img id="preview">
 </div>
 
 <div class="card">
-<h3>CALL SIDE</h3>
-<label>Total OI Change</label>
-<input type="number" id="callOI">
-<label>Total Volume</label>
-<input type="number" id="callVol">
-</div>
-
-<div class="card">
-<h3>PUT SIDE</h3>
-<label>Total OI Change</label>
-<input type="number" id="putOI">
-<label>Total Volume</label>
-<input type="number" id="putVol">
-</div>
-
-<div class="card">
-<button onclick="calculate()">Analyze Market</button>
+<div id="status">Waiting for image...</div>
 <div id="output"></div>
 </div>
 
 </div>
 
 <script>
-function previewImage(event){
-    var reader = new FileReader();
+
+function runOCR(event){
+    let file = event.target.files[0];
+    if(!file) return;
+
+    let reader = new FileReader();
+
     reader.onload = function(){
-        document.getElementById('preview').src = reader.result;
-    }
-    reader.readAsDataURL(event.target.files[0]);
+        document.getElementById("preview").src = reader.result;
+        document.getElementById("status").innerHTML = "Reading image... please wait ⏳";
+
+        Tesseract.recognize(
+            reader.result,
+            'eng',
+            { logger: m => console.log(m) }
+        ).then(({ data: { text } }) => {
+
+            analyze(text);
+
+        });
+    };
+
+    reader.readAsDataURL(file);
 }
 
-function calculate(){
-    let callOI = parseFloat(document.getElementById("callOI").value) || 0;
-    let putOI = parseFloat(document.getElementById("putOI").value) || 0;
+function cleanNumber(str){
+    str = str.replace(/,/g,'');
+    str = str.replace(/Cr|L/g,'');
+    return parseFloat(str) || 0;
+}
 
-    let output = document.getElementById("output");
-    output.className = "result";
+function analyze(text){
 
-    if(callOI > putOI){
-        output.classList.add("red");
-        output.innerHTML = "🔥 Call Sellers Active<br>👉 Buy PUT";
+    let lines = text.split("\n");
+
+    let callTotal = 0;
+    let putTotal = 0;
+
+    lines.forEach(line => {
+
+        // find numbers including negative
+        let matches = line.match(/-?\d[\d,\.]*(?:Cr|L)?/g);
+
+        if(matches && matches.length >= 4){
+
+            // assume first 2 numbers = CALL side
+            // last 2 numbers = PUT side
+
+            callTotal += cleanNumber(matches[1]);
+            putTotal += cleanNumber(matches[matches.length-2]);
+
+        }
+
+    });
+
+    let verdict = "";
+    let className = "result ";
+
+    if(callTotal > putTotal){
+        verdict = "🔥 Call Sellers Dominant → Buy PUT";
+        className += "red";
     }
-    else if(putOI > callOI){
-        output.classList.add("green");
-        output.innerHTML = "🔥 Put Sellers Active<br>👉 Buy CALL";
+    else if(putTotal > callTotal){
+        verdict = "🔥 Put Sellers Dominant → Buy CALL";
+        className += "green";
     }
     else{
-        output.classList.add("gray");
-        output.innerHTML = "⚖ Market Neutral";
+        verdict = "⚖ Market Neutral";
+        className += "gray";
     }
-}
-</script>
 
+    document.getElementById("status").innerHTML = "Analysis Complete ✅";
+
+    document.getElementById("output").className = className;
+    document.getElementById("output").innerHTML =
+        "Call OI Change Total: "+callTotal+"<br>"+
+        "Put OI Change Total: "+putTotal+"<br><br>"+
+        verdict;
+}
+
+</script>
 </body>
 </html>
