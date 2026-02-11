@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Option Chain Analyzer</title>
+
+<style>
+body{
+    margin:0;
+    font-family: Arial, sans-serif;
+    background:#f4f6f9;
+}
+
+.container{
+    max-width:500px;
+    margin:auto;
+    padding:15px;
+}
+
+.card{
+    background:#fff;
+    padding:15px;
+    margin-bottom:15px;
+    border-radius:10px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.1);
+}
+
+h2{
+    text-align:center;
+}
+
+input[type="number"], input[type="file"]{
+    width:100%;
+    padding:10px;
+    margin-top:8px;
+    border-radius:6px;
+    border:1px solid #ccc;
+    font-size:16px;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    background:#4b6cb7;
+    color:white;
+    border:none;
+    border-radius:8px;
+    font-size:16px;
+    margin-top:10px;
+}
+
+button:active{
+    background:#3b579d;
+}
+
+img{
+    width:100%;
+    margin-top:10px;
+    border-radius:8px;
+}
+
+.result{
+    text-align:center;
+    font-size:18px;
+    font-weight:bold;
+    padding:15px;
+    border-radius:8px;
+}
+
+.green{
+    background:#d4edda;
+    color:#155724;
+}
+
+.red{
+    background:#f8d7da;
+    color:#721c24;
+}
+
+.gray{
+    background:#e2e3e5;
+    color:#383d41;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Option Chain Analyzer</h2>
+
+<div class="card">
+<label>Upload Screenshot</label>
+<input type="file" accept="image/*" onchange="previewImage(event)">
+<img id="preview">
+</div>
+
+<div class="card">
+<h3>CALL SIDE</h3>
+<label>Total OI Change</label>
+<input type="number" id="callOI">
+<label>Total Volume</label>
+<input type="number" id="callVol">
+</div>
+
+<div class="card">
+<h3>PUT SIDE</h3>
+<label>Total OI Change</label>
+<input type="number" id="putOI">
+<label>Total Volume</label>
+<input type="number" id="putVol">
+</div>
+
+<div class="card">
+<button onclick="calculate()">Analyze Market</button>
+<div id="output"></div>
+</div>
+
+</div>
+
+<script>
+function previewImage(event){
+    var reader = new FileReader();
+    reader.onload = function(){
+        document.getElementById('preview').src = reader.result;
+    }
+    reader.readAsDataURL(event.target.files[0]);
+}
+
+function calculate(){
+    let callOI = parseFloat(document.getElementById("callOI").value) || 0;
+    let putOI = parseFloat(document.getElementById("putOI").value) || 0;
+
+    let output = document.getElementById("output");
+    output.className = "result";
+
+    if(callOI > putOI){
+        output.classList.add("red");
+        output.innerHTML = "🔥 Call Sellers Active<br>👉 Buy PUT";
+    }
+    else if(putOI > callOI){
+        output.classList.add("green");
+        output.innerHTML = "🔥 Put Sellers Active<br>👉 Buy CALL";
+    }
+    else{
+        output.classList.add("gray");
+        output.innerHTML = "⚖ Market Neutral";
+    }
+}
+</script>
+
+</body>
+</html>
